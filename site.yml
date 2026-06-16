@@ -1,0 +1,89 @@
+---
+# =============================================================================
+# Ansible Playbook: Site Configuration
+# =============================================================================
+# Description: Main playbook to configure target hosts with basic system setup.
+# Author:      VikasGupta-Kogo
+# Repository:  https://github.com/VikasGupta-Kogo/ansible-playbooks
+# =============================================================================
+
+- name: Basic system setup for all hosts
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    timezone: "UTC"
+    packages:
+      - vim
+      - git
+      - curl
+      - htop
+      - unzip
+
+  tasks:
+    - name: Update apt cache (Debian/Ubuntu)
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+      tags:
+        - packages
+        - update
+
+    - name: Install essential packages (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name: "{{ packages }}"
+        state: present
+      when: ansible_os_family == "Debian"
+      tags:
+        - packages
+
+    - name: Install essential packages (RHEL/CentOS)
+      ansible.builtin.yum:
+        name: "{{ packages }}"
+        state: present
+      when: ansible_os_family == "RedHat"
+      tags:
+        - packages
+
+    - name: Set system timezone
+      ansible.builtin.timezone:
+        name: "{{ timezone }}"
+      tags:
+        - timezone
+
+    - name: Ensure SSH is running
+      ansible.builtin.service:
+        name: ssh
+        state: started
+        enabled: true
+      tags:
+        - ssh
+
+    - name: Create a system admin group
+      ansible.builtin.group:
+        name: admin
+        state: present
+      tags:
+        - users
+
+    - name: Create a default admin user
+      ansible.builtin.user:
+        name: "{{ admin_user | default('deploy') }}"
+        groups: admin
+        shell: /bin/bash
+        create_home: true
+        state: present
+      tags:
+        - users
+
+    - name: Print host information
+      ansible.builtin.debug:
+        msg:
+          - "Host: {{ ansible_hostname }}"
+          - "OS:   {{ ansible_distribution }} {{ ansible_distribution_version }}"
+          - "Arch: {{ ansible_architecture }}"
+          - "RAM:  {{ ansible_memtotal_mb }} MB"
+      tags:
+        - info
